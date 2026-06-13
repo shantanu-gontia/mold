@@ -1,0 +1,47 @@
+"""mold: A Modern Linker.
+
+Bazel module definition (bzlmod). All external libraries that the CMake build
+either vendors under third-party/ or discovers with find_package() are consumed
+here from the Bazel Central Registry. The pinned versions match the versions
+vendored in third-party/ as closely as the registry allows:
+
+    library    vendored      BCR module/version used here
+    --------   ----------    ----------------------------
+    zlib       1.3.1         zlib       1.3.1.bcr.8
+    zstd       1.5.7         zstd       1.5.7.bcr.1
+    oneTBB     2022.1        onetbb     2022.1.0
+    BLAKE3     1.8.2         blake3     1.8.2.bcr.1
+    mimalloc   2.2.x         mimalloc   2.2.4.bcr.2   (linked on Linux only)
+
+Two third-party components are NOT separate libraries in the CMake build and so
+are not modeled as bazel_deps; they are used directly from the source tree:
+  * third-party/rust-demangle/rust-demangle.c  -- compiled straight into mold
+  * third-party/xxhash/xxhash.h                -- header-only (XXH_INLINE_ALL)
+"""
+
+module(
+    name = "mold",
+    version = "2.41.0",
+)
+
+# Pinned to 0.2.18 to match the llvm toolchain module: rules_cc 0.2.19 removed
+# the cc/toolchains/args/archiver_flags:use_libtool_on_macos_setting target that
+# llvm 0.8.3's macOS toolchain references.
+bazel_dep(name = "rules_cc", version = "0.2.18")
+# sh_test/sh_binary live in rules_shell (removed from Bazel core in Bazel 8/9).
+bazel_dep(name = "rules_shell", version = "0.8.0")
+bazel_dep(name = "platforms", version = "1.0.0")
+
+bazel_dep(name = "zlib", version = "1.3.1.bcr.8")
+bazel_dep(name = "zstd", version = "1.5.7.bcr.1")
+# Upgraded to 2022.2.0 by MVS because a transitive dependency requires it;
+# the vendored tree is 2022.1 and the TBB API mold uses is identical.
+bazel_dep(name = "onetbb", version = "2022.2.0")
+bazel_dep(name = "blake3", version = "1.8.2.bcr.1")
+
+# mimalloc is enabled only for 64-bit Linux in the original build
+# (disabled on macOS/Windows/BSD and under ASan/TSan). It is declared
+# unconditionally here but linked through a select() in //:mold.
+bazel_dep(name = "mimalloc", version = "2.2.4.bcr.2")
+bazel_dep(name = "llvm", version = "0.8.3")
+register_toolchains("@llvm//toolchain:all")
